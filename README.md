@@ -1,5 +1,7 @@
 # RF Signal Modulation Classification with a C++ Inference Pipeline
 
+[![CI](https://github.com/anshs527/rf-modulation-classifier/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/anshs527/rf-modulation-classifier/actions/workflows/ci.yml)
+
 Train a CNN to classify radio modulation types from raw IQ samples
 (RadioML 2018.01a, 24 classes), export it to ONNX, and serve it from a C++
 streaming pipeline that measures real latency, throughput, and memory — with
