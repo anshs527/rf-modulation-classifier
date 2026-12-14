@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-tests:
+    name: Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: python/requirements.txt
+      - name: Install CPU PyTorch
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - name: Install test dependencies
+        run: |
+          python -m pip install numpy h5py matplotlib scikit-learn onnx onnxruntime onnxscript pytest
+      - name: Run tests without downloading the RadioML dataset
+        working-directory: python
+        run: python -m pytest -q tests
+
+  cpp-build-and-stats:
+    name: C++ build and statistics tests
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download ONNX Runtime
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "onnxruntime.zip"
+          $url = "https://github.com/microsoft/onnxruntime/releases/download/v1.27.1/onnxruntime-win-x64-1.27.1.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath "cpp/third_party" -Force
+      - name: Configure CMake
+        run: cmake -S cpp -B cpp/build -A x64
+      - name: Build all C++ targets
+        run: cmake --build cpp/build --config Release --parallel
+      - name: Run latency-statistics unit tests
+        run: .\cpp\build\Release\rf_stats_test.exe
